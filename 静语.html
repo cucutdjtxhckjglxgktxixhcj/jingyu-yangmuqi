@@ -1,0 +1,2842 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>静语</title>
+    
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/localforage@1.10.0/dist/localforage.min.js"></script>
+    <script src="https://unpkg.com/@formkit/auto-animate@0.8.0/index.iife.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;500&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        bg: 'var(--color-bg)',
+                        surface: 'var(--color-surface)',
+                        text: 'var(--color-text)',
+                        muted: 'var(--color-muted)',
+                        border: 'var(--color-border)',
+                        bubbleSend: 'var(--color-bubble-send)',
+                        bubbleReceive: 'var(--color-bubble-receive)',
+                        period: '#e8a0b4',
+                        periodDark: '#c47a8e',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --color-bg: #f9f9f9;
+            --color-surface: #ffffff;
+            --color-text: #2a2a2a;
+            --color-muted: #9e9e9e;
+            --color-border: #f0f0f0;
+            --color-bubble-send: #f4f4f4;
+            --color-bubble-receive: #ffffff;
+            --chat-bg-image: none;
+            --chat-bg-opacity: 0.6;
+            font-family: 'Noto Serif SC', 'SimSun', serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .dark {
+            --color-bg: #111111;
+            --color-surface: #181818;
+            --color-text: #eaeaea;
+            --color-muted: #737373;
+            --color-border: #2a2a2a;
+            --color-bubble-send: #242424;
+            --color-bubble-receive: #181818;
+        }
+
+        body {
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            margin: 0;
+            overflow: hidden;
+            overscroll-behavior-y: none;
+        }
+
+        ::-webkit-scrollbar { width: 3px; background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
+
+        .typing-dot {
+            display: inline-block; width: 4px; height: 4px;
+            border-radius: 50%; background-color: var(--color-muted);
+            animation: typing 1.4s infinite ease-in-out both; margin: 0 2px;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); opacity: 0.3; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+
+        .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
+        .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+        .splash-enter-active, .splash-leave-active { transition: opacity 1.5s ease-in-out, transform 1.5s ease; }
+        .splash-enter-from, .splash-leave-to { opacity: 0; transform: scale(1.05); }
+
+        input, textarea, button { outline: none !important; box-shadow: none !important; }
+        .msg-bubble { line-height: 1.8; letter-spacing: 0.5px; word-break: break-word; }
+
+        .choice-option {
+            transition: all 0.2s ease;
+        }
+        .choice-option:hover {
+            background-color: var(--color-border);
+            transform: translateX(4px);
+        }
+        .choice-option.selected {
+            border-color: var(--color-text);
+            background-color: var(--color-border);
+        }
+
+        .calendar-day {
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            position: relative;
+        }
+        .calendar-day:hover {
+            background-color: var(--color-border);
+        }
+        .calendar-day.marked {
+            background-color: #e8a0b4;
+            color: #fff;
+        }
+        .calendar-day.marked.bleeding {
+            background-color: #d47a8e;
+            color: #fff;
+        }
+        .calendar-day.today {
+            border: 1.5px solid var(--color-text);
+        }
+        .calendar-day.other-month {
+            color: var(--color-muted);
+            opacity: 0.3;
+        }
+        .calendar-day .dot {
+            position: absolute;
+            bottom: 2px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background-color: #e8a0b4;
+        }
+        .calendar-day .dot.bleeding {
+            background-color: #d47a8e;
+        }
+
+        .dark .calendar-day.marked {
+            background-color: #c47a8e;
+        }
+        .dark .calendar-day.marked.bleeding {
+            background-color: #a85e72;
+        }
+        .dark .calendar-day .dot {
+            background-color: #c47a8e;
+        }
+        .dark .calendar-day .dot.bleeding {
+            background-color: #a85e72;
+        }
+
+        .tag-btn {
+            transition: all 0.2s ease;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            border: 1px solid var(--color-border);
+            cursor: pointer;
+            background: transparent;
+            color: var(--color-muted);
+        }
+        .tag-btn:hover {
+            background-color: var(--color-border);
+        }
+        .tag-btn.active {
+            background-color: var(--color-text);
+            color: var(--color-bg);
+            border-color: var(--color-text);
+        }
+        .dark .tag-btn.active {
+            background-color: #eaeaea;
+            color: #111;
+            border-color: #eaeaea;
+        }
+
+        .chat-with-bg {
+            background-image: var(--chat-bg-image);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            position: relative;
+        }
+        .chat-with-bg::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: var(--color-bg);
+            opacity: var(--chat-bg-opacity);
+            pointer-events: none;
+        }
+        .chat-with-bg > * {
+            position: relative;
+            z-index: 1;
+        }
+        .chat-with-bg .msg-bubble {
+            backdrop-filter: blur(4px);
+            background: rgba(255,255,255,0.85) !important;
+        }
+        .dark .chat-with-bg .msg-bubble {
+            background: rgba(20,20,20,0.85) !important;
+        }
+        .chat-with-bg .msg-bubble.bg-bubbleSend {
+            background: rgba(240,240,240,0.9) !important;
+        }
+        .dark .chat-with-bg .msg-bubble.bg-bubbleSend {
+            background: rgba(40,40,40,0.9) !important;
+        }
+
+        .io-btn {
+            transition: all 0.2s ease;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 10px;
+            border: 1px solid var(--color-border);
+            cursor: pointer;
+            background: transparent;
+            color: var(--color-muted);
+            letter-spacing: 0.05em;
+        }
+        .io-btn:hover {
+            background-color: var(--color-border);
+            color: var(--color-text);
+        }
+        .io-btn.primary {
+            border-color: var(--color-text);
+            color: var(--color-text);
+        }
+        .io-btn.primary:hover {
+            background-color: var(--color-text);
+            color: var(--color-bg);
+        }
+        .dark .io-btn.primary:hover {
+            background-color: #eaeaea;
+            color: #111;
+        }
+
+        .emoji-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+        .emoji-item {
+            aspect-ratio: 1;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid var(--color-border);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            background: var(--color-bg);
+        }
+        .emoji-item:hover {
+            transform: scale(1.05);
+            border-color: var(--color-text);
+            z-index: 2;
+        }
+        .emoji-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .emoji-item .delete-btn {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.6);
+            border: none;
+            color: #fff;
+            font-size: 10px;
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .emoji-item:hover .delete-btn {
+            opacity: 1;
+        }
+        .emoji-item .delete-btn:hover {
+            background: rgba(255,59,48,0.8);
+        }
+
+        .emoji-picker {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            right: 0;
+            background: var(--color-surface);
+            border-top: 1px solid var(--color-border);
+            border-radius: 16px 16px 0 0;
+            padding: 12px 16px 16px;
+            max-height: 260px;
+            overflow-y: auto;
+            box-shadow: 0 -8px 30px rgba(0,0,0,0.08);
+            z-index: 20;
+            animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .dark .emoji-picker {
+            box-shadow: 0 -8px 30px rgba(0,0,0,0.3);
+        }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .emoji-picker .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .emoji-picker .header span {
+            font-size: 11px;
+            color: var(--color-muted);
+            letter-spacing: 0.1em;
+        }
+        .emoji-picker .header button {
+            background: none;
+            border: none;
+            color: var(--color-muted);
+            cursor: pointer;
+            font-size: 16px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+        }
+        .emoji-picker .header button:hover {
+            background: var(--color-border);
+        }
+        .emoji-picker .grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 6px;
+        }
+        .emoji-picker .grid .item {
+            aspect-ratio: 1;
+            border-radius: 6px;
+            overflow: hidden;
+            cursor: pointer;
+            border: 1.5px solid transparent;
+            transition: all 0.2s ease;
+            background: var(--color-bg);
+        }
+        .emoji-picker .grid .item:hover {
+            border-color: var(--color-text);
+            transform: scale(1.05);
+        }
+        .emoji-picker .grid .item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .emoji-picker .empty {
+            text-align: center;
+            color: var(--color-muted);
+            font-size: 12px;
+            padding: 20px 0;
+            letter-spacing: 0.05em;
+        }
+
+        .msg-emoji {
+            max-width: 160px;
+            max-height: 160px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        .msg-emoji:hover {
+            transform: scale(1.02);
+        }
+
+        .tab-btn {
+            padding: 6px 16px;
+            border-radius: 12px;
+            font-size: 11px;
+            border: 1px solid var(--color-border);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: transparent;
+            color: var(--color-muted);
+            letter-spacing: 0.05em;
+        }
+        .tab-btn:hover {
+            background: var(--color-border);
+        }
+        .tab-btn.active {
+            background: var(--color-text);
+            color: var(--color-bg);
+            border-color: var(--color-text);
+        }
+        .dark .tab-btn.active {
+            background: #eaeaea;
+            color: #111;
+            border-color: #eaeaea;
+        }
+
+        /* 回复词条列表 */
+        .reply-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border-bottom: 1px solid var(--color-border);
+            transition: background 0.15s ease;
+            cursor: default;
+        }
+        .reply-item:hover {
+            background: var(--color-border);
+        }
+        .reply-item .index {
+            font-size: 10px;
+            color: var(--color-muted);
+            opacity: 0.3;
+            width: 24px;
+            text-align: right;
+            font-family: monospace;
+            flex-shrink: 0;
+        }
+        .reply-item .text {
+            flex: 1;
+            font-size: 13px;
+            color: var(--color-text);
+            padding: 2px 4px;
+            border-radius: 4px;
+            border: 1px solid transparent;
+            transition: all 0.2s ease;
+            background: transparent;
+            min-height: 28px;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+        .reply-item .text:focus {
+            border-color: var(--color-border);
+            background: var(--color-bg);
+        }
+        .reply-item .text:hover {
+            background: var(--color-bg);
+        }
+        .reply-item .actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .reply-item:hover .actions {
+            opacity: 1;
+        }
+        .reply-item .actions button {
+            background: none;
+            border: none;
+            color: var(--color-muted);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .reply-item .actions button:hover {
+            background: var(--color-border);
+        }
+        .reply-item .actions .delete-btn:hover {
+            color: #ff3b30;
+            background: rgba(255,59,48,0.1);
+        }
+        .reply-item .actions .edit-btn:hover {
+            color: var(--color-text);
+        }
+
+        .reply-item .text.editing {
+            border-color: var(--color-text);
+            background: var(--color-bg);
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 6px 12px 6px 32px;
+            font-size: 13px;
+            border: 1px solid var(--color-border);
+            border-radius: 8px;
+            background: var(--color-bg);
+            color: var(--color-text);
+            transition: border-color 0.2s ease;
+        }
+        .search-input:focus {
+            border-color: var(--color-text);
+        }
+        .search-icon {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--color-muted);
+            opacity: 0.4;
+            pointer-events: none;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--color-muted);
+            opacity: 0.4;
+            padding: 30px 0;
+            font-size: 13px;
+            letter-spacing: 0.1em;
+        }
+        .empty-state i {
+            display: block;
+            margin: 0 auto 12px;
+            opacity: 0.5;
+        }
+
+        .reply-list-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px 4px 8px 4px;
+            margin: 0 -4px;
+        }
+        .reply-list-scroll::-webkit-scrollbar {
+            width: 2px;
+        }
+        .reply-list-scroll::-webkit-scrollbar-thumb {
+            background: var(--color-border);
+            border-radius: 2px;
+        }
+
+        .batch-input-area {
+            border-top: 1px solid var(--color-border);
+            padding-top: 10px;
+            margin-top: 4px;
+            flex-shrink: 0;
+        }
+        .batch-input-area .batch-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        .batch-input-area .batch-header span {
+            font-size: 10px;
+            color: var(--color-muted);
+            opacity: 0.5;
+            letter-spacing: 0.05em;
+        }
+        .batch-input-area .batch-header .batch-actions {
+            display: flex;
+            gap: 6px;
+        }
+        .batch-input-area .batch-header .batch-actions button {
+            font-size: 10px;
+            padding: 2px 10px;
+            border-radius: 4px;
+            border: 1px solid var(--color-border);
+            background: transparent;
+            color: var(--color-muted);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: 0.05em;
+        }
+        .batch-input-area .batch-header .batch-actions button:hover {
+            background: var(--color-border);
+            color: var(--color-text);
+        }
+        .batch-input-area .batch-header .batch-actions button.primary-btn {
+            border-color: var(--color-text);
+            color: var(--color-text);
+        }
+        .batch-input-area .batch-header .batch-actions button.primary-btn:hover {
+            background: var(--color-text);
+            color: var(--color-bg);
+        }
+        .dark .batch-input-area .batch-header .batch-actions button.primary-btn:hover {
+            background: #eaeaea;
+            color: #111;
+        }
+        .batch-input-area textarea {
+            width: 100%;
+            padding: 8px 10px;
+            font-size: 13px;
+            border: 1px solid var(--color-border);
+            border-radius: 8px;
+            background: var(--color-bg);
+            color: var(--color-text);
+            resize: vertical;
+            min-height: 60px;
+            max-height: 120px;
+            line-height: 1.6;
+            transition: border-color 0.2s ease;
+            font-family: inherit;
+        }
+        .batch-input-area textarea:focus {
+            border-color: var(--color-text);
+        }
+        .batch-input-area textarea::placeholder {
+            color: var(--color-muted);
+            opacity: 0.3;
+        }
+        .batch-input-area .batch-hint {
+            font-size: 9px;
+            color: var(--color-muted);
+            opacity: 0.3;
+            margin-top: 4px;
+            letter-spacing: 0.05em;
+        }
+
+        /* ========== 通话界面 V3 - 修复缩小 ========== */
+        .call-overlay {
+            position: fixed;
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            will-change: transform, opacity, width, height, border-radius;
+        }
+        /* 全屏模式 */
+        .call-overlay.full {
+            inset: 0;
+            background: rgba(0,0,0,0.88);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 0;
+        }
+        .call-overlay.full .call-container {
+            transform: scale(1);
+            opacity: 1;
+            border-radius: 28px;
+            max-width: 380px;
+            max-height: 90vh;
+            padding: 32px 28px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .call-overlay.full .call-avatar {
+            width: 96px;
+            height: 96px;
+        }
+        .call-overlay.full .call-name {
+            display: block;
+        }
+        .call-overlay.full .call-status {
+            display: flex;
+        }
+        .call-overlay.full .call-duration {
+            display: block;
+        }
+        .call-overlay.full .call-actions {
+            display: flex;
+        }
+        .call-overlay.full .call-close {
+            display: flex;
+        }
+        .call-overlay.full .call-mini-badge {
+            display: none;
+        }
+        .call-overlay.full .call-mini-duration {
+            display: none;
+        }
+
+        /* 迷你圆形模式 */
+        .call-overlay.mini {
+            inset: auto;
+            bottom: 100px;
+            right: 20px;
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            cursor: pointer;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.08);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .call-overlay.mini:hover {
+            transform: scale(1.05);
+        }
+        .call-overlay.mini .call-container {
+            transform: scale(1);
+            opacity: 1;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            max-width: none;
+            max-height: none;
+        }
+        .call-overlay.mini .call-avatar {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: none;
+            box-shadow: none;
+        }
+        .call-overlay.mini .call-avatar .placeholder {
+            font-size: 22px;
+        }
+        .call-overlay.mini .call-name {
+            display: none;
+        }
+        .call-overlay.mini .call-status {
+            display: none;
+        }
+        .call-overlay.mini .call-duration {
+            display: none;
+        }
+        .call-overlay.mini .call-actions {
+            display: none;
+        }
+        .call-overlay.mini .call-close {
+            display: none;
+        }
+        .call-overlay.mini .call-mini-badge {
+            display: flex !important;
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            align-items: center;
+            justify-content: center;
+            font-size: 7px;
+            color: #fff;
+            border: 2px solid rgba(0,0,0,0.7);
+            z-index: 5;
+        }
+        .call-overlay.mini .call-mini-badge.ringing {
+            background: #ff9500;
+            animation: pulse-badge 1.2s ease-in-out infinite;
+        }
+        .call-overlay.mini .call-mini-badge.connected {
+            background: #34c759;
+            animation: pulse-badge 1.2s ease-in-out infinite;
+        }
+        .call-overlay.mini .call-mini-duration {
+            display: block !important;
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            padding: 1px 8px;
+            border-radius: 6px;
+            font-size: 8px;
+            color: rgba(255,255,255,0.5);
+            letter-spacing: 0.05em;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            border: 1px solid rgba(255,255,255,0.05);
+            font-family: monospace;
+        }
+
+        @keyframes pulse-badge {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .call-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            text-align: center;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            will-change: transform, opacity;
+        }
+        .call-avatar {
+            border-radius: 50%;
+            overflow: hidden;
+            border: 2px solid rgba(255,255,255,0.1);
+            background: var(--color-bg);
+            box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+            flex-shrink: 0;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .call-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .call-avatar .placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            color: var(--color-muted);
+            background: var(--color-bg);
+        }
+        .call-name {
+            color: #fff;
+            font-size: 22px;
+            font-weight: 300;
+            letter-spacing: 0.12em;
+            font-family: 'Noto Serif SC', serif;
+            line-height: 1.3;
+            transition: all 0.3s ease;
+        }
+        .call-status {
+            color: rgba(255,255,255,0.35);
+            font-size: 12px;
+            letter-spacing: 0.2em;
+            font-weight: 300;
+            min-height: 18px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.3s ease;
+        }
+        .call-status .pulse {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            animation: pulse-dot 1.2s ease-in-out infinite;
+            flex-shrink: 0;
+        }
+        .call-status .pulse.ringing { background: #ff9500; }
+        .call-status .pulse.connected { background: #34c759; }
+        .call-status .pulse.incoming { background: #ff9500; }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(0.7); }
+        }
+        .call-duration {
+            color: rgba(255,255,255,0.2);
+            font-size: 14px;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.12em;
+            font-family: 'Noto Serif SC', monospace;
+            min-height: 20px;
+            transition: all 0.3s ease;
+        }
+        .call-actions {
+            display: flex;
+            gap: 20px;
+            margin-top: 4px;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+        .call-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.15s ease;
+            cursor: pointer;
+            color: #fff;
+            background: rgba(255,255,255,0.06);
+            -webkit-tap-highlight-color: transparent;
+            will-change: transform;
+        }
+        .call-btn:active {
+            transform: scale(0.88);
+        }
+        .call-btn svg {
+            width: 24px;
+            height: 24px;
+            stroke-width: 1.5;
+            pointer-events: none;
+        }
+        .call-btn.end {
+            background: #ff3b30;
+            box-shadow: 0 2px 16px rgba(255,59,48,0.25);
+        }
+        .call-btn.end:active {
+            box-shadow: 0 2px 8px rgba(255,59,48,0.15);
+        }
+        .call-btn.answer {
+            background: #34c759;
+            box-shadow: 0 2px 16px rgba(52,199,89,0.25);
+        }
+        .call-btn.answer:active {
+            box-shadow: 0 2px 8px rgba(52,199,89,0.15);
+        }
+        .call-btn.minimize-btn {
+            background: rgba(255,255,255,0.06);
+            width: 44px;
+            height: 44px;
+        }
+        .call-btn.minimize-btn svg {
+            width: 18px;
+            height: 18px;
+        }
+        .call-close {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            background: rgba(255,255,255,0.04);
+            border: none;
+            color: rgba(255,255,255,0.25);
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 8px;
+            transition: color 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+            align-items: center;
+            justify-content: center;
+        }
+        .call-close:active {
+            color: #fff;
+        }
+        .call-close svg {
+            width: 20px;
+            height: 20px;
+            stroke-width: 1.5;
+            pointer-events: none;
+        }
+        .call-mini-badge {
+            display: none;
+        }
+        .call-mini-duration {
+            display: none;
+        }
+
+        /* 来电提醒 */
+        .incoming-call {
+            position: fixed;
+            bottom: 100px;
+            right: 20px;
+            z-index: 180;
+            background: rgba(20,20,20,0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 16px;
+            padding: 16px 20px;
+            min-width: 200px;
+            border: 1px solid rgba(255,255,255,0.06);
+            box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+            animation: slideIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes slideIn {
+            from { transform: translateY(20px) scale(0.95); opacity: 0; }
+            to { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        .incoming-call .info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #fff;
+        }
+        .incoming-call .info .avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+            background: var(--color-bg);
+            border: 2px solid rgba(255,255,255,0.04);
+        }
+        .incoming-call .info .avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .incoming-call .info .avatar .placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            font-size: 14px;
+            color: var(--color-muted);
+            background: var(--color-bg);
+        }
+        .incoming-call .info .name {
+            font-size: 14px;
+            font-weight: 400;
+            letter-spacing: 0.05em;
+        }
+        .incoming-call .info .status {
+            font-size: 10px;
+            color: rgba(255,255,255,0.3);
+            letter-spacing: 0.1em;
+        }
+        .incoming-call .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            justify-content: flex-end;
+        }
+        .incoming-call .actions button {
+            padding: 5px 16px;
+            border-radius: 16px;
+            border: none;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+            font-weight: 400;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .incoming-call .actions button:active {
+            transform: scale(0.92);
+        }
+        .incoming-call .actions .accept {
+            background: #34c759;
+            color: #fff;
+        }
+        .incoming-call .actions .reject {
+            background: rgba(255,255,255,0.06);
+            color: rgba(255,255,255,0.5);
+        }
+    </style>
+    <style id="custom-bubble-css"></style>
+</head>
+<body>
+
+<div id="app" class="h-[100dvh] w-full flex justify-center items-center bg-bg selection:bg-text selection:text-bg relative">
+    
+    <transition name="splash">
+        <div v-if="showSplash" class="fixed inset-0 z-[100] bg-surface flex flex-col items-center justify-center">
+            <i data-lucide="feather" class="w-8 h-8 text-text/80 mb-6 stroke-[1]"></i>
+            <span class="text-xl tracking-[0.5em] font-light text-text/80 ml-2">静 语</span>
+        </div>
+    </transition>
+
+    <div v-show="!showSplash" 
+         class="w-full md:max-w-3xl h-full flex flex-col bg-surface/90 backdrop-blur-lg relative md:shadow-2xl md:border-x border-border/50 transition-all duration-500"
+         :class="{'chat-with-bg': chatBgImage}"
+         :style="chatBgImage ? { '--chat-bg-image': `url(${chatBgImage})`, '--chat-bg-opacity': chatBgOpacity } : {}">
+        
+        <header class="h-16 md:h-20 flex items-center justify-between px-6 md:px-8 z-10 shrink-0 relative">
+            <div class="absolute bottom-0 left-6 right-6 h-[1px] bg-border/80"></div>
+            
+            <div class="flex items-center gap-4 group cursor-pointer" @click="editProfile('them')">
+                <div v-if="settings.showAvatar" class="w-9 h-9 md:w-10 md:h-10 overflow-hidden bg-bg flex items-center justify-center text-muted transition-transform group-hover:scale-105 shadow-sm" :style="{ borderRadius: settings.avatarRadius + '%' }">
+                    <img v-if="profiles.them.avatar" :src="profiles.them.avatar" class="w-full h-full object-cover">
+                    <span v-else class="text-sm font-light">{{ profiles.them.name.charAt(0) }}</span>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-base md:text-lg tracking-widest font-medium">{{ profiles.them.name }}</span>
+                    <span class="text-[10px] md:text-[11px] text-muted tracking-widest mt-0.5 opacity-0 transition-opacity" :class="{'opacity-100': isTyping}">正在输入...</span>
+                </div>
+            </div>
+            
+            <div class="flex gap-3 md:gap-5 text-muted">
+                <button @click="modals.period = true" class="hover:text-text transition-colors relative" title="经期">
+                    <i data-lucide="droplets" class="w-4 h-4 md:w-4.5 md:h-4.5 stroke-[1.5]"></i>
+                    <span v-if="periodDays.length > 0" class="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-period"></span>
+                </button>
+                <button @click="modals.choice = true" class="hover:text-text transition-colors" title="抉择">
+                    <i data-lucide="shuffle" class="w-4 h-4 md:w-4.5 md:h-4.5 stroke-[1.5]"></i>
+                </button>
+                <button @click="toggleTheme" class="hover:text-text transition-colors">
+                    <i :data-lucide="settings.isDark ? 'sun' : 'moon'" class="w-4 h-4 md:w-4.5 md:h-4.5 stroke-[1.5]"></i>
+                </button>
+                <button @click="modals.replyManager = true" class="hover:text-text transition-colors">
+                    <i data-lucide="library" class="w-4 h-4 md:w-4.5 md:h-4.5 stroke-[1.5]"></i>
+                </button>
+                <button @click="modals.settings = true" class="hover:text-text transition-colors">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 md:w-4.5 md:h-4.5 stroke-[1.5]"></i>
+                </button>
+            </div>
+        </header>
+
+        <main id="chat-container" class="flex-1 overflow-y-auto px-5 md:px-8 py-6 flex flex-col gap-6 md:gap-8 scroll-smooth pb-20 relative">
+            
+            <div v-if="messages.length === 0" class="flex-1 flex flex-col items-center justify-center text-muted/40 tracking-widest text-sm space-y-4">
+                <i data-lucide="wind" class="w-6 h-6 stroke-[1]"></i>
+                <span>留 白</span>
+            </div>
+
+            <div ref="chatList" class="flex flex-col gap-6 md:gap-8">
+                <div v-for="(msg, index) in messages" :key="msg.id">
+                    
+                    <div v-if="shouldShowDate(index)" class="flex justify-center my-6 md:my-8">
+                        <span class="text-[10px] md:text-[11px] text-muted/50 tracking-[0.3em] uppercase">{{ formatDateSeparator(msg.timestamp) }}</span>
+                    </div>
+
+                    <div class="flex group" :class="msg.sender === 'me' ? 'justify-end' : 'justify-start'">
+                        <div class="flex max-w-[85%] md:max-w-[75%] gap-3" :class="msg.sender === 'me' ? 'flex-row-reverse' : 'flex-row'">
+                            
+                            <div v-if="settings.showAvatar" class="shrink-0 w-8 h-8 mt-1 md:mt-2 cursor-pointer" :class="{'opacity-0 pointer-events-none': !shouldShowAvatar(index)}" @click="editProfile(msg.sender)">
+                                <div class="w-full h-full overflow-hidden bg-bg flex items-center justify-center transition-transform hover:scale-105 shadow-sm" :style="{ borderRadius: settings.avatarRadius + '%' }">
+                                    <img v-if="profiles[msg.sender].avatar" :src="profiles[msg.sender].avatar" class="w-full h-full object-cover">
+                                    <span v-else class="text-xs text-muted">{{ profiles[msg.sender].name.charAt(0) }}</span>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col relative" :class="msg.sender === 'me' ? 'items-end' : 'items-start'">
+                                <span v-if="settings.showNickname && shouldShowAvatar(index)" class="text-[10px] text-muted/60 mb-1 px-1 tracking-widest">
+                                    {{ profiles[msg.sender].name }}
+                                </span>
+
+                                <div class="msg-bubble px-4 md:px-5 py-2.5 md:py-3 rounded-2xl text-[14px] md:text-[15px] transition-all" 
+                                     :class="[
+                                        msg.sender === 'me' ? 'bg-bubbleSend text-text' : 'bg-surface border border-border text-text',
+                                        'bubble-custom-class'
+                                     ]">
+                                    <template v-if="msg.type === 'text'">{{ msg.content }}</template>
+                                    <template v-else-if="msg.type === 'image'">
+                                        <img :src="msg.content" class="max-w-[200px] md:max-w-[250px] rounded-lg cursor-pointer" @click="previewImg = msg.content">
+                                    </template>
+                                    <template v-else-if="msg.type === 'emoji'">
+                                        <img :src="msg.content" class="msg-emoji" @click="previewImg = msg.content">
+                                    </template>
+                                    <template v-else-if="msg.type === 'choice'">
+                                        <div class="flex flex-col gap-2 min-w-[160px]">
+                                            <div class="text-xs text-muted/60 tracking-widest mb-1">{{ msg.content.question }}</div>
+                                            <div v-for="(opt, idx) in msg.content.options" :key="idx"
+                                                 class="choice-option px-3 py-1.5 border border-border/60 rounded-lg text-[13px] cursor-pointer hover:border-text/40"
+                                                 :class="{'selected': msg.content.selected === idx}"
+                                                 @click="selectChoice(msg.id, idx)">
+                                                {{ opt }}
+                                            </div>
+                                        </div>
+                                    </template>
+                                    <template v-else-if="msg.type === 'period_reminder'">
+                                        <div class="flex items-center gap-2 text-[13px]">
+                                            <i data-lucide="droplets" class="w-4 h-4 text-period stroke-[1.5]"></i>
+                                            <span>{{ msg.content }}</span>
+                                        </div>
+                                    </template>
+                                    <template v-else-if="msg.type === 'call_log'">
+                                        <div class="flex items-center gap-2 text-[13px]">
+                                            <i data-lucide="phone" class="w-4 h-4 text-muted/40 stroke-[1.5]"></i>
+                                            <span>{{ msg.content }}</span>
+                                        </div>
+                                    </template>
+                                </div>
+                                
+                                <div class="text-[9px] md:text-[10px] text-muted/40 mt-1.5 flex items-center gap-1.5 tracking-wider px-1 font-sans">
+                                    <span>{{ formatTime(msg.timestamp) }}</span>
+                                    <template v-if="msg.sender === 'me'">
+                                        <i v-if="msg.status === 'read'" data-lucide="check-circle-2" class="w-3 h-3 text-text/40 stroke-[1.5]"></i>
+                                        <i v-else data-lucide="circle" class="w-3 h-3 stroke-[1.5]"></i>
+                                    </template>
+                                </div>
+                            </div>
+                            
+                            <div class="opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center" :class="msg.sender === 'me' ? 'mr-2' : 'ml-2'">
+                                <button @click="deleteMsg(msg.id)" class="text-muted/30 hover:text-red-900/60"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div v-if="isTyping" class="flex justify-start">
+                    <div class="flex gap-3">
+                        <div v-if="settings.showAvatar" class="w-8 h-8 overflow-hidden bg-bg flex items-center justify-center opacity-50 shadow-sm" :style="{ borderRadius: settings.avatarRadius + '%' }">
+                            <span class="text-xs text-muted">{{ profiles.them.name.charAt(0) }}</span>
+                        </div>
+                        <div class="px-5 py-3 bg-surface border border-border rounded-2xl flex items-center gap-1 h-[42px]">
+                            <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="bg-surface/90 backdrop-blur-md shrink-0 px-4 md:px-8 py-4 relative z-10 pb-6 md:pb-4">
+            <div class="absolute top-0 left-4 md:left-8 right-4 md:right-8 h-[1px] bg-border/80"></div>
+            
+            <div class="flex gap-4 px-2 pb-2 text-muted/60">
+                <label class="cursor-pointer hover:text-text transition-colors">
+                    <i data-lucide="image" class="w-4 h-4 stroke-[1.5]"></i>
+                    <input type="file" accept="image/*" class="hidden" @change="handleImageUpload">
+                </label>
+                <button @click="toggleEmojiPicker" class="hover:text-text transition-colors relative" title="表情包">
+                    <i data-lucide="smile" class="w-4 h-4 stroke-[1.5]"></i>
+                    <span v-if="emojiList.length > 0" class="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-period"></span>
+                </button>
+                <button @click="startCall" class="hover:text-text transition-colors" title="打电话">
+                    <i data-lucide="phone" class="w-4 h-4 stroke-[1.5]"></i>
+                </button>
+            </div>
+
+            <div class="flex items-end gap-3 relative">
+                <textarea v-model="inputText" @keydown.enter.prevent="sendMsg('me', 'text')" rows="1" 
+                          class="flex-1 bg-bg/50 hover:bg-bg focus:bg-bg rounded-xl px-4 py-2.5 text-[14px] md:text-[15px] resize-none max-h-32 placeholder-muted/50 leading-relaxed tracking-wide transition-colors border border-transparent focus:border-border"
+                          placeholder="书写..."></textarea>
+                
+                <div class="flex gap-2 md:gap-3 shrink-0 pb-1 text-muted/80">
+                    <button @click="triggerReply" class="p-2 hover:bg-border/50 rounded-xl transition-all duration-300" title="让对方说话">
+                        <i data-lucide="pen-tool" class="w-5 h-5 md:w-5.5 md:h-5.5 stroke-[1.5]"></i>
+                    </button>
+                    <button @click="sendMsg('me', 'text')" class="p-2 hover:bg-border/50 rounded-xl transition-all duration-300" :class="{'text-text': inputText.trim()}" title="发送">
+                        <i data-lucide="send" class="w-5 h-5 md:w-5.5 md:h-5.5 stroke-[1.5]"></i>
+                    </button>
+                </div>
+
+                <!-- 表情包选择器 -->
+                <div v-if="showEmojiPicker" class="emoji-picker">
+                    <div class="header">
+                        <span>表情包</span>
+                        <button @click="showEmojiPicker = false">✕</button>
+                    </div>
+                    <div v-if="emojiList.length === 0" class="empty">
+                        暂无表情包<br>
+                        在逻辑库中上传
+                    </div>
+                    <div v-else class="grid">
+                        <div v-for="(emoji, idx) in emojiList" :key="idx" class="item" @click="sendEmoji(emoji)">
+                            <img :src="emoji" alt="表情包">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ========== 通话界面 V3 ========== -->
+    <div v-if="callState.isActive" class="call-overlay" :class="{'full': !callState.isMini, 'mini': callState.isMini}">
+        <div class="call-container" @click="callState.isMini ? toggleMini() : null">
+            <!-- 全屏模式：关闭按钮 -->
+            <button v-if="!callState.isMini" @click="endCall" class="call-close" title="挂断">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            
+            <!-- 迷你模式：状态徽章 -->
+            <div v-if="callState.isMini" class="call-mini-badge" :class="{
+                'ringing': callState.isRinging || callState.isIncoming,
+                'connected': callState.isConnected
+            }">
+                <span v-if="callState.isIncoming">!</span>
+                <span v-else-if="callState.isRinging">●</span>
+                <span v-else>●</span>
+            </div>
+            
+            <!-- 迷你模式：通话时长 -->
+            <div v-if="callState.isMini && callState.isConnected" class="call-mini-duration">
+                {{ callDuration }}
+            </div>
+
+            <!-- 头像 -->
+            <div class="call-avatar">
+                <img v-if="profiles.them.avatar" :src="profiles.them.avatar" alt="">
+                <div v-else class="placeholder">{{ profiles.them.name.charAt(0) }}</div>
+            </div>
+
+            <!-- 名字（全屏模式） -->
+            <div class="call-name" v-if="!callState.isMini">{{ profiles.them.name }}</div>
+            
+            <!-- 状态（全屏模式） -->
+            <div class="call-status" v-if="!callState.isMini">
+                <span v-if="callState.isIncoming">
+                    <span class="pulse incoming"></span>来电中...
+                </span>
+                <span v-else-if="callState.isRinging">
+                    <span class="pulse ringing"></span>拨号中...
+                </span>
+                <span v-else-if="callState.isConnected">
+                    <span class="pulse connected"></span>通话中
+                </span>
+            </div>
+
+            <!-- 通话时长（全屏模式） -->
+            <div class="call-duration" v-if="!callState.isMini && callState.isConnected">{{ callDuration }}</div>
+
+            <!-- 操作按钮（全屏模式） -->
+            <div v-if="!callState.isMini" class="call-actions">
+                <!-- 缩小按钮 -->
+                <button @click="toggleMini" class="call-btn minimize-btn" title="缩小">
+                    <i data-lucide="minimize-2" class="w-4 h-4"></i>
+                </button>
+
+                <!-- 接听（来电时显示） -->
+                <button v-if="callState.isIncoming" @click="answerCall" class="call-btn answer">
+                    <i data-lucide="phone" class="w-5 h-5"></i>
+                </button>
+
+                <!-- 挂断 -->
+                <button @click="endCall" class="call-btn end">
+                    <i data-lucide="phone-off" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 来电提醒 -->
+    <transition name="fade">
+        <div v-if="incomingCall.show" class="incoming-call">
+            <div class="info">
+                <div class="avatar">
+                    <img v-if="profiles.them.avatar" :src="profiles.them.avatar" alt="">
+                    <div v-else class="placeholder">{{ profiles.them.name.charAt(0) }}</div>
+                </div>
+                <div>
+                    <div class="name">{{ profiles.them.name }}</div>
+                    <div class="status">📞 正在来电...</div>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="reject" @click="rejectCall">拒绝</button>
+                <button class="accept" @click="answerCall">接听</button>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 经期系统弹窗 -->
+    <transition name="fade">
+        <div v-if="modals.period" class="fixed inset-0 bg-bg/80 backdrop-blur-md z-50 flex justify-center items-center p-4 md:p-0">
+            <div class="bg-surface w-full max-w-md shadow-2xl md:border border-border/50 flex flex-col max-h-[85vh] rounded-2xl md:rounded-none overflow-hidden">
+                <div class="px-6 py-5 flex justify-between items-center relative bg-surface">
+                    <h2 class="text-[14px] tracking-[0.3em] font-medium flex items-center gap-2">
+                        <i data-lucide="droplets" class="w-4 h-4 text-period stroke-[1.5]"></i>
+                        经期
+                    </h2>
+                    <div class="flex gap-3 items-center">
+                        <button @click="clearPeriodData" class="text-[10px] text-muted/50 hover:text-red-900/60 transition-colors" title="清除所有记录">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button @click="modals.period = false" class="text-muted hover:text-text"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                    <div class="absolute bottom-0 left-6 right-6 h-[1px] bg-border/80"></div>
+                </div>
+                
+                <div class="px-6 py-5 overflow-y-auto flex flex-col gap-5 text-[13px]">
+                    <div class="flex justify-around text-center bg-bg/30 rounded-lg py-3">
+                        <div>
+                            <div class="text-[10px] text-muted/50 tracking-widest">周期天数</div>
+                            <div class="text-lg font-light tracking-wider">{{ periodStats.cycleLength || '--' }}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-muted/50 tracking-widest">经期天数</div>
+                            <div class="text-lg font-light tracking-wider">{{ periodStats.periodLength || '--' }}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-muted/50 tracking-widest">下次预测</div>
+                            <div class="text-sm font-light tracking-wider">{{ periodStats.nextPrediction || '--' }}</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center">
+                            <button @click="changeMonth(-1)" class="text-muted hover:text-text transition-colors p-1">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            </button>
+                            <span class="text-sm tracking-widest font-medium">{{ currentYear }}年 {{ currentMonth + 1 }}月</span>
+                            <button @click="changeMonth(1)" class="text-muted hover:text-text transition-colors p-1">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="grid grid-cols-7 gap-1 text-center">
+                            <div v-for="day in ['日','一','二','三','四','五','六']" :key="day" 
+                                 class="text-[10px] text-muted/50 tracking-widest py-1">
+                                {{ day }}
+                            </div>
+                            <div v-for="day in calendarDays" :key="day.date" 
+                                 class="calendar-day"
+                                 :class="{
+                                    'marked': day.isMarked,
+                                    'bleeding': day.isBleeding,
+                                    'today': day.isToday,
+                                    'other-month': !day.isCurrentMonth
+                                 }"
+                                 @click="openDayDetail(day.date)">
+                                {{ day.day }}
+                                <span v-if="day.isMarked" class="dot" :class="{'bleeding': day.isBleeding}"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3 pt-2 border-t border-border/50">
+                        <button @click="markTodayAsPeriod" class="flex-1 bg-period/20 text-period text-[11px] tracking-widest py-2 rounded hover:bg-period/30 transition-colors">
+                            🌸 标记今天
+                        </button>
+                    </div>
+
+                    <div class="text-[10px] text-muted/40 tracking-widest text-center leading-relaxed border-t border-border/30 pt-3">
+                        点击日期标记 · 粉色为经期 · 深粉为血量较多
+                    </div>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 经期详情弹窗 -->
+    <transition name="fade">
+        <div v-if="modals.periodDetail" class="fixed inset-0 bg-bg/80 backdrop-blur-md z-[55] flex justify-center items-center p-4 md:p-0">
+            <div class="bg-surface w-full max-w-sm shadow-2xl md:border border-border/50 flex flex-col rounded-2xl md:rounded-none overflow-hidden">
+                <div class="px-6 py-4 flex justify-between items-center relative bg-surface">
+                    <h2 class="text-[13px] tracking-[0.3em] font-medium flex items-center gap-2">
+                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-muted stroke-[1.5]"></i>
+                        {{ selectedDate }}
+                    </h2>
+                    <button @click="modals.periodDetail = false" class="text-muted hover:text-text"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    <div class="absolute bottom-0 left-6 right-6 h-[1px] bg-border/80"></div>
+                </div>
+                
+                <div class="px-6 py-5 flex flex-col gap-5 text-[13px]">
+                    <div class="flex items-center gap-3">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" v-model="detailIsMarked" class="accent-period w-4 h-4">
+                            <span class="text-sm tracking-widest">标记为经期</span>
+                        </label>
+                    </div>
+
+                    <template v-if="detailIsMarked">
+                        <div class="space-y-2">
+                            <span class="text-[10px] text-muted/50 tracking-widest block">疼痛指数</span>
+                            <div class="flex gap-2 flex-wrap">
+                                <button v-for="level in painLevels" :key="level"
+                                        class="tag-btn"
+                                        :class="{'active': detailPain === level}"
+                                        @click="detailPain = level">
+                                    {{ level }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <span class="text-[10px] text-muted/50 tracking-widest block">血量</span>
+                            <div class="flex gap-2 flex-wrap">
+                                <button v-for="level in flowLevels" :key="level"
+                                        class="tag-btn"
+                                        :class="{'active': detailFlow === level}"
+                                        @click="detailFlow = level">
+                                    {{ level }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <span class="text-[10px] text-muted/50 tracking-widest block">备注（选填）</span>
+                            <input type="text" v-model="detailNote" 
+                                   placeholder="记录身体感受..." 
+                                   class="w-full bg-bg/50 border border-border rounded-lg px-3 py-2 text-[13px] outline-none focus:border-text/40 transition-colors">
+                        </div>
+                    </template>
+
+                    <div class="flex gap-3 pt-2 border-t border-border/50">
+                        <button @click="savePeriodDetail" class="flex-1 bg-text text-bg py-2.5 text-[12px] tracking-widest rounded hover:opacity-80 transition-opacity">
+                            保存
+                        </button>
+                        <button v-if="detailIsMarked" @click="removePeriodDetail" class="flex-1 border border-red-900/30 text-red-900/60 py-2.5 text-[12px] tracking-widest rounded hover:bg-red-900/5 transition-colors">
+                            移除标记
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 抉择弹窗 -->
+    <transition name="fade">
+        <div v-if="modals.choice" class="fixed inset-0 bg-bg/80 backdrop-blur-md z-50 flex justify-center items-center p-4 md:p-0">
+            <div class="bg-surface w-full max-w-md shadow-2xl md:border border-border/50 flex flex-col max-h-[85vh] rounded-2xl md:rounded-none overflow-hidden">
+                <div class="px-6 py-5 flex justify-between items-center relative bg-surface">
+                    <h2 class="text-[14px] tracking-[0.3em] font-medium">抉择</h2>
+                    <button @click="modals.choice = false" class="text-muted hover:text-text"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    <div class="absolute bottom-0 left-6 right-6 h-[1px] bg-border/80"></div>
+                </div>
+                <div class="px-6 py-6 overflow-y-auto flex flex-col gap-5 text-[13px] md:text-[14px]">
+                    
+                    <div class="space-y-3">
+                        <span class="text-[10px] text-muted/50 tracking-widest uppercase block mb-1">问题</span>
+                        <input type="text" v-model="choiceQuestion" placeholder="输入你的问题..." 
+                               class="w-full bg-bg/50 border border-border rounded-lg px-4 py-2.5 text-[14px] outline-none focus:border-text/40 transition-colors">
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[10px] text-muted/50 tracking-widest uppercase">选项</span>
+                            <button @click="addChoiceOption" class="text-[11px] text-muted tracking-widest border border-dashed border-border px-3 py-1 hover:bg-border/50 transition-colors rounded">
+                                + 添加
+                            </button>
+                        </div>
+                        <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                            <div v-for="(opt, idx) in choiceOptions" :key="idx" class="flex items-center gap-2 group">
+                                <span class="text-[10px] text-muted/30 w-6 text-right font-mono">{{ idx + 1 }}.</span>
+                                <input type="text" v-model="choiceOptions[idx]" 
+                                       class="flex-1 bg-bg/30 border border-transparent focus:border-border rounded px-3 py-2 text-[13px] outline-none transition-colors"
+                                       placeholder="选项文字...">
+                                <button @click="removeChoiceOption(idx)" class="text-muted/30 hover:text-red-900/50 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <div v-if="choiceOptions.length === 0" class="text-[11px] text-muted/40 tracking-widest text-center py-4">
+                                暂无选项，请添加
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3 pt-2 border-t border-border/50">
+                        <button @click="sendChoice" class="flex-1 bg-text text-bg py-2.5 text-[12px] tracking-widest rounded hover:opacity-80 transition-opacity">
+                            发送抉择
+                        </button>
+                        <button @click="sendRandomChoice" class="flex-1 border border-border text-text py-2.5 text-[12px] tracking-widest rounded hover:bg-border/30 transition-colors">
+                            随机选一个
+                        </button>
+                    </div>
+                    <div v-if="choiceResult" class="text-center text-sm text-text/80 py-2 bg-bg/30 rounded-lg tracking-widest">
+                        🎯 {{ choiceResult }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- 偏好设置弹窗 -->
+    <transition name="fade">
+        <div v-if="modals.settings" class="fixed inset-0 bg-bg/80 backdrop-blur-md z-50 flex justify-center items-center p-4 md:p-0">
+            <div class="bg-surface w-full max-w-md shadow-2xl md:border border-border/50 flex flex-col max-h-[85vh] rounded-2xl md:rounded-none overflow-hidden">
+                <div class="px-6 py-5 flex justify-between items-center relative bg-surface">
+                    <h2 class="text-[14px] tracking-[0.3em] font-medium">偏好</h2>
+                    <button @click="modals.settings = false" class="text-muted hover:text-text"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    <div class="absolute bottom-0 left-6 right-6 h-[1px] bg-border/80"></div>
+                </div>
+                <div class="px-6 py-6 overflow-y-auto flex flex-col gap-8 text-[13px] md:text-[14px]">
+                    
+                    <div class="space-y-3">
+                        <span class="text-[10px] text-muted/50 tracking-widest uppercase block mb-2">身份与显示</span>
+                        <div class="flex justify-between items-center bg-bg/50 px-4 py-3 cursor-pointer hover:bg-border/50 transition-colors rounded" @click="editProfile('me')">
+                            <span class="tracking-widest">我的资料</span>
+                            <span class="text-muted text-xs flex items-center gap-1">{{ profiles.me.name }} <i data-lucide="chevron-right" class="w-3 h-3"></i></span>
+                        </div>
+                        <div class="flex justify-between items-center bg-bg/50 px-4 py-3 cursor-pointer hover:bg-border/50 transition-colors rounded" @click="editProfile('them')">
+                            <span class="tracking-widest">对方资料</span>
+                            <span class="text-muted text-xs flex items-center gap-1">{{ profiles.them.name }} <i data-lucide="chevron-right" class="w-3 h-3"></i></span>
+                        </div>
+                        <div class="flex gap-4 pt-2">
+                            <label class="flex-1 flex justify-between items-center cursor-pointer group bg-bg/50 px-4 py-2 rounded">
+                                <span class="tracking-widest text-xs">头像</span>
+                                <input type="checkbox" v-model="settings.showAvatar" class="accent-text">
+                            </label>
+                            <label class="flex-1 flex justify-between items-center cursor-pointer group bg-bg/50 px-4 py-2 rounded">
+                                <span class="tracking-widest text-xs">昵称</span>
+                                <input type="checkbox" v-model="settings.showNickname" class="accent-text">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <span class="text-[10px] text-muted/50 tracking-widest uppercase block mb-2">交互与行为</span>
+                        <label class="flex justify-between items-center cursor-pointer group">
+                            <span class="tracking-widest">消息音效</span>
+                            <input type="checkbox" v-model="settings.sound" class="accent-text w-4 h-4">
+                        </label>
+                        <div class="flex justify-between items-center">
+                            <span class="tracking-widest">自动回复延迟 (分钟)</span>
+                            <div class="flex items-center gap-2 text-xs">
+                                <input type="number" v-model.number="settings.delayMin" min="0" step="0.1" class="w-12 bg-bg text-center py-1 outline-none border border-border">
+                                <span class="text-muted">-</span>
+                                <input type="number" v-model.number="settings.delayMax" min="0.1" step="0.1" class="w-12 bg-bg text-center py-1 outline-none border border-border">
+                            </div>
+                        </div>
+                        <label class="flex justify-between items-center cursor-pointer group pt-2">
+                            <span class="tracking-widest">允许对方主动发消息</span>
+                            <input type="checkbox" v-model="settings.activeMsg" class="accent-text w-4 h-4">
+                        </label>
+                        <div v-if="settings.activeMsg" class="flex justify-between items-center pl-4 border-l-2 border-border/50">
+                            <span class="tracking-widest text-xs text-muted">主动触发间隔 (分钟)</span>
+                            <input type="number" v-model.number="settings.activeInterval" min="0.5" step="0.5" class="w-16 bg-bg text-center py-1 text-xs outline-none border border-border">
+                        </div>
+                        <label class="flex justify-between items-center cursor-pointer group pt-2">
+                            <span class="tracking-widest text-xs">经期自动提醒</span>
+                            <input type="checkbox" v-model="settings.periodReminder" class="accent-text w-4 h-4">
+                        </label>
+                    </div>
+
+                    <div class="space-y-4">
+                        <span class="text-[10px] text-muted/50 tracking-widest uppercase block mb-2">外观定制</span>
+                        <div>
+                            <div class="flex justify-between text-xs mb-2">
+                                <span class="tracking-widest">头像圆角</span>
+                                <span class="text-muted">{{settings.avatarRadius}}%</span>
+                            </div>
+                            <input type="range" v-model="settings.avatarRadius" min="0" max="50" class="w-full accent-text h-1 bg-border appearance-none">
+                        </div>
+                        
+                        <div class="space-y-3 pt-2 border-t border-border/50">
+                            <span class="text-[10px] text-muted/50 tracking-widest block">聊天背景</span>
+                            <div class="flex gap-3">
+                                <label class="flex-1 cursor-pointer bg-bg/50 hover:bg-border/50 transition-colors rounded-lg border-2 border-dashed border-border px-4 py-4 text-center">
+                                    <i data-lucide="upload" class="w-5 h-5 mx-auto text-muted/40 stroke-[1.5]"></i>
+                                    <span class="text-[10px] text-muted/50 tracking-widest block mt-1">上传图片</span>
+                                    <input type="file" accept="image/*" class="hidden" @change="uploadChatBg">
+                                </label>
+                                <button v-if="chatBgImage" @click="removeChatBg" class="px-4 py-2 text-red-900/60 hover:text-red-900 border border-red-900/20 rounded-lg text-[11px] tracking-widest transition-colors">
+                                    清除
+                                </button>
+                            </div>
+                            <div v-if="chatBgImage" class="flex items-center gap-3 pt-1">
+                                <span class="text-[10px] text-muted/50 tracking-widest">透明度</span>
+                                <input type="range" v-model="chatBgOpacity" min="0.2" max="0.9" step="0.05" 
+                                       class="flex-1 accent-text h-1 bg-border appearance-none rounded">
+                                <span class="text-[10px] text-muted/50 w-10 text-right">{{ Math.round(chatBgOpacity * 100) }}%</span>
+                            </div>
+                            <div v-if="chatBgImage" class="w-full h-16 rounded-lg overflow-hidden border border-border/50">
+                                <img :src="chatBgImage" class="w-full h-full object-cover">
+                            </div>
+                        </div>
+
+                        <div class="pt-2">
+                            <span class="tracking-widest text-xs block mb-2">自定义气泡 CSS</span>
+                            <textarea v-model="settings.customCSS" rows="2" class="w-full bg-bg border border-border px-3 py-2 text-[10px] font-mono resize-none" placeholder=".bubble-custom-class { }"></textarea>
+                            <button @click="applyCSS" class="text-[10px] tracking-widest text-text border border-border px-3 py-1 mt-2 hover:bg-border">应用</button>
+                        </div>
+                    </div>
+
+                    <div class="pt-6 pb-2 flex justify-between border-t border-border/50">
+                        <button @click="exportChat" class="text-[11px] tracking-widest text-text border border-border px-4 py-1.5 hover:bg-border">导出记录</button>
+                        <button @click="clearChat" class="text-[11px] tracking-widest text-red-700/80 border border-red-900/10 px-4 py-1.5 hover:bg-red-900/5">清空所有</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <!-- ========== 逻辑库弹窗 ========== -->
+    <transition name="fade">
+        <div v-if="modals.replyManager" class="fixed inset-0 bg-bg/80 backdrop-blur-md z-50 flex justify-center items-center p-4 md:p-0">
+            <div class="bg-surface w-full max-w-3xl shadow-2xl md:border border-border/50 flex flex-col h-[85vh] rounded-2xl md:rounded-none overflow-hidden">
+                <div class="px-6 py-5 flex justify-between items-center relative shrink-0">
+                    <h2 class="text-[14px] tracking-[0.3em] font-medium">逻辑库</h2>
+                    <div class="flex gap-2 items-center flex-wrap">
+                        <button class="tab-btn" :class="{'active': logicTab === 'replies'}" @click="logicTab = 'replies'">回复库</button>
+                        <button class="tab-btn" :class="{'active': logicTab === 'emojis'}" @click="logicTab = 'emojis'">表情包</button>
+                        <span class="text-muted/20 text-[10px]">|</span>
+                        <div class="flex gap-1" v-if="logicTab === 'replies'">
+                            <button @click="exportRepliesJSON" class="io-btn primary" title="导出 JSON">📦 JSON</button>
+                            <button @click="exportRepliesTXT" class="io-btn primary" title="导出 TXT">📄 TXT</button>
+                        </div>
+                        <div class="flex gap-1" v-else>
+                            <button @click="exportEmojisJSON" class="io-btn primary" title="导出 JSON">📦 JSON</button>
+                        </div>
+                        <span class="text-muted/20 text-[10px]" v-if="logicTab === 'replies'">|</span>
+                        <div class="flex gap-1" v-if="logicTab === 'replies'">
+                            <label class="io-btn cursor-pointer" title="导入 TXT">📄 TXT<input type="file" accept=".txt" class="hidden" @change="importTxt"></label>
+                            <label class="io-btn cursor-pointer" title="导入 JSON">📦 JSON<input type="file" accept=".json" class="hidden" @change="importJson"></label>
+                        </div>
+                        <div class="flex gap-1" v-else>
+                            <label class="io-btn cursor-pointer" title="导入 JSON">📦 JSON<input type="file" accept=".json" class="hidden" @change="importEmojisJSON"></label>
+                        </div>
+                        <button @click="modals.replyManager = false" class="text-muted hover:text-text ml-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                    <div class="absolute bottom-0 left-6 right-6 h-[1px] bg-border/80"></div>
+                </div>
+                
+                <!-- ===== 回复库 ===== -->
+                <div v-if="logicTab === 'replies'" class="flex flex-1 overflow-hidden flex-col md:flex-row">
+                    <!-- 左侧分组列表 -->
+                    <div class="w-full md:w-1/3 border-b md:border-b-0 md:border-r border-border/50 p-4 flex flex-col gap-2 overflow-y-auto shrink-0 md:shrink h-1/3 md:h-full">
+                        <div v-for="group in replyGroups" :key="group.id" 
+                             @click="currentGroupId = group.id"
+                             class="px-4 py-2.5 rounded cursor-pointer transition-all text-xs tracking-wider flex justify-between group/item"
+                             :class="currentGroupId === group.id ? 'bg-bg text-text font-medium' : 'text-muted hover:bg-bg/50'">
+                            <span>{{ group.name }} ({{ group.replies.length }})</span>
+                            <button @click.stop="deleteGroup(group.id)" v-if="replyGroups.length>1" class="opacity-0 group-hover/item:opacity-100 text-red-900/50 hover:text-red-900"><i data-lucide="trash" class="w-3 h-3"></i></button>
+                        </div>
+                        <button @click="addGroup" class="text-[11px] text-muted tracking-widest mt-2 border border-dashed border-border py-2 text-center hover:bg-bg transition-colors rounded">+ 新建分组</button>
+                    </div>
+                    
+                    <!-- 右侧词条列表 -->
+                    <div class="flex-1 p-4 flex flex-col overflow-hidden bg-surface relative">
+                        <!-- 搜索栏 -->
+                        <div class="relative mb-3 shrink-0">
+                            <i data-lucide="search" class="search-icon w-4 h-4"></i>
+                            <input type="text" v-model="searchQuery" placeholder="搜索词条..." class="search-input">
+                            <button v-if="searchQuery" @click="searchQuery = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-muted/40 hover:text-muted transition-colors">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- 词条列表 -->
+                        <div class="reply-list-scroll">
+                            <div v-if="filteredReplies.length === 0" class="empty-state">
+                                <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-3"></i>
+                                <span>{{ searchQuery ? '没有匹配的词条' : '暂无词条，点击下方添加' }}</span>
+                            </div>
+                            <div v-for="(reply, idx) in filteredReplies" :key="idx" class="reply-item">
+                                <span class="index">{{ idx + 1 }}</span>
+                                <input type="text" v-model="reply.text" 
+                                       class="text"
+                                       :class="{'editing': editingIndex === idx}"
+                                       @focus="editingIndex = idx"
+                                       @blur="editingIndex = null"
+                                       @keydown.enter="$event.target.blur()"
+                                       placeholder="输入词条内容...">
+                                <div class="actions">
+                                    <button class="edit-btn" @click="$event.target.closest('.reply-item').querySelector('.text').focus()" title="编辑">
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                    <button class="delete-btn" @click="removeReply(reply)" title="删除">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 批量添加区域 -->
+                        <div class="batch-input-area">
+                            <div class="batch-header">
+                                <span>批量添加（每行一条）</span>
+                                <div class="batch-actions">
+                                    <button @click="batchInput = ''" title="清空">清空</button>
+                                    <button class="primary-btn" @click="batchAddReplies" title="批量添加">批量添加</button>
+                                </div>
+                            </div>
+                            <textarea v-model="batchInput" placeholder="每行一条词条&#10;例如：&#10;你好呀&#10;今天天气真好&#10;晚安" rows="2"></textarea>
+                            <div class="batch-hint">每行一条，按 Enter 换行，空行将被忽略</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== 表情包库 ===== -->
+                <div v-if="logicTab === 'emojis'" class="flex-1 overflow-y-auto p-4">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-[10px] text-muted/50 tracking-widest">共 {{ emojiList.length }} 个表情包</span>
+                        <label class="io-btn primary cursor-pointer flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3 h-3"></i> 上传
+                            <input type="file" accept="image/*" multiple class="hidden" @change="uploadEmojis">
+                        </label>
+                    </div>
+                    <div v-if="emojiList.length === 0" class="text-center text-muted/40 text-sm py-12 tracking-widest">
+                        <i data-lucide="smile" class="w-8 h-8 mx-auto mb-4 stroke-[1]"></i>
+                        暂无表情包<br>
+                        <span class="text-xs">点击「上传」添加图片表情包</span>
+                    </div>
+                    <div v-else class="emoji-grid">
+                        <div v-for="(emoji, idx) in emojiList" :key="idx" class="emoji-item">
+                            <img :src="emoji" alt="表情包">
+                            <button class="delete-btn" @click="deleteEmoji(idx)">✕</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </transition>
+
+    <transition name="fade">
+        <div v-if="previewImg" @click="previewImg=''" class="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4 backdrop-blur-sm cursor-zoom-out">
+            <img :src="previewImg" class="max-w-full max-h-full object-contain">
+        </div>
+    </transition>
+
+</div>
+
+<script>
+const { createApp, ref, reactive, computed, watch, nextTick, onMounted } = Vue;
+
+localforage.config({ name: 'JingYuApp', storeName: 'data_store' });
+
+createApp({
+    setup() {
+        const showSplash = ref(true);
+        const chatList = ref(null);
+        
+        const messages = ref([]);
+        const inputText = ref('');
+        const isTyping = ref(false);
+        const previewImg = ref('');
+        const activeTimer = ref(null);
+        const periodTimer = ref(null);
+        const showEmojiPicker = ref(false);
+        const logicTab = ref('replies');
+        const editingIndex = ref(null);
+        const batchInput = ref('');
+        
+        const profiles = reactive({
+            me: { name: '我', avatar: '' },
+            them: { name: '对方', avatar: '' }
+        });
+
+        const settings = reactive({
+            isDark: false, showAvatar: true, showNickname: false,
+            sound: true, delayMin: 0.5, delayMax: 2,
+            activeMsg: false, activeInterval: 5,
+            avatarRadius: 50, customCSS: '',
+            periodReminder: true
+        });
+
+        const chatBgImage = ref('');
+        const chatBgOpacity = ref(0.6);
+
+        const periodData = ref({});
+        const currentYear = ref(new Date().getFullYear());
+        const currentMonth = ref(new Date().getMonth());
+
+        const modals = reactive({ settings: false, replyManager: false, choice: false, period: false, periodDetail: false });
+
+        // ---------- 通话状态 ----------
+        const callState = reactive({
+            isActive: false,
+            isMini: false,
+            isRinging: false,
+            isConnected: false,
+            isIncoming: false,
+            startTime: null
+        });
+        const incomingCall = reactive({ show: false });
+        const callDuration = ref('00:00');
+        let callTimer = null;
+
+        // ---------- 经期相关 ----------
+        const selectedDate = ref('');
+        const detailIsMarked = ref(false);
+        const detailPain = ref('不疼');
+        const detailFlow = ref('少量');
+        const detailNote = ref('');
+        const painLevels = ['不疼', '轻微', '中度', '非常痛'];
+        const flowLevels = ['几乎没有', '少量', '中量', '大量'];
+
+        const choiceQuestion = ref('');
+        const choiceOptions = ref(['', '']);
+        const choiceResult = ref('');
+
+        // ---------- 回复库 ----------
+        const generateEmojis = () => {
+            const emojis = "😀 😁 😂 🤣 😃 😄 😅 😆 😉 😊 😋 😎 😍 😘 😗 😙 😚 ☺️ 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 🤡 💩 👻 💀 👽 👾 🤖 🎃 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊 💋 💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣️ 💔 ❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💯 💢 💥 💫 💦 💨 🕳️ 💣 💬 👁️‍🗨️ 🗨️ 🗯️ 思想 💤 👋 🤚 🖐️ ✋ 🖖 👌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🦷 骨 眼睛 👁️ 👅 👄".split(" ").filter(e=>e.trim());
+            return emojis.map(e => ({ text: e }));
+        };
+        const replyGroups = ref([
+            { id: 'g_custom', name: '我的回复', replies: [] },
+            { id: 'g_emoji', name: '表情库', replies: generateEmojis() }
+        ]);
+        const currentGroupId = ref('g_custom');
+        const searchQuery = ref('');
+        const newReplyText = ref('');
+
+        // ---------- 表情包库 ----------
+        const emojiList = ref([]);
+
+        // ---------- 批量添加 ----------
+        const batchAddReplies = () => {
+            const lines = batchInput.value.split('\n')
+                .map(line => line.trim())
+                .filter(line => line !== '');
+            
+            if (lines.length === 0) {
+                alert('请输入要添加的词条，每行一条');
+                return;
+            }
+            
+            const currentGroup = replyGroups.value.find(g => g.id === currentGroupId.value);
+            if (!currentGroup) return;
+            
+            const newReplies = lines.map(text => ({ text }));
+            currentGroup.replies.push(...newReplies);
+            batchInput.value = '';
+            saveData();
+            nextTick(() => {
+                const container = document.querySelector('.reply-list-scroll');
+                if (container) container.scrollTop = container.scrollHeight;
+            });
+        };
+
+        // ---------- 表情包方法 ----------
+        const uploadEmojis = (e) => {
+            const files = e.target.files;
+            if (!files || files.length === 0) return;
+            
+            const processFile = (index) => {
+                if (index >= files.length) {
+                    saveData();
+                    return;
+                }
+                const file = files[index];
+                const img = new Image();
+                const objectUrl = URL.createObjectURL(file);
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let w = img.width, h = img.height;
+                    const MAX = 200;
+                    if (w > MAX) { h *= MAX / w; w = MAX; }
+                    if (h > MAX) { w *= MAX / h; h = MAX; }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                    emojiList.value.push(dataUrl);
+                    URL.revokeObjectURL(objectUrl);
+                    processFile(index + 1);
+                };
+                img.onerror = () => processFile(index + 1);
+                img.src = objectUrl;
+            };
+            
+            processFile(0);
+            e.target.value = '';
+        };
+
+        const deleteEmoji = (idx) => {
+            if (confirm('删除这个表情包？')) {
+                emojiList.value.splice(idx, 1);
+                saveData();
+            }
+        };
+
+        const sendEmoji = (emojiUrl) => {
+            showEmojiPicker.value = false;
+            const msgId = Date.now().toString();
+            messages.value.push({
+                id: msgId,
+                sender: 'me',
+                type: 'emoji',
+                content: emojiUrl,
+                timestamp: Date.now(),
+                status: 'sent'
+            });
+            playSound('me');
+            scrollToBottom();
+            
+            setTimeout(() => {
+                const m = messages.value.find(x => x.id === msgId);
+                if(m) m.status = 'read';
+            }, Math.random() * 1500 + 1000);
+            
+            triggerAutoReply();
+        };
+
+        const toggleEmojiPicker = () => {
+            showEmojiPicker.value = !showEmojiPicker.value;
+        };
+
+        // ---------- 导出导入表情包 ----------
+        const exportEmojisJSON = () => {
+            const data = JSON.stringify(emojiList.value);
+            const b = new Blob([data], { type: "application/json" });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(b);
+            a.download = `Emojis_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+        };
+
+        const importEmojisJSON = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (Array.isArray(parsed)) {
+                        if (confirm('点击[确定]覆盖现有表情包，点击[取消]追加')) {
+                            emojiList.value = parsed;
+                        } else {
+                            emojiList.value.push(...parsed);
+                        }
+                        saveData();
+                        alert(`成功导入 ${parsed.length} 个表情包`);
+                    } else {
+                        alert('JSON 格式不正确');
+                    }
+                } catch (err) {
+                    alert('导入失败：' + err.message);
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        };
+
+        // ---------- 逻辑库导入导出 ----------
+        const importTxt = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const content = ev.target.result;
+                    const lines = content.split(/\r?\n/).filter(line => line.trim() !== '');
+                    if (lines.length === 0) {
+                        alert('文件为空，没有可导入的内容');
+                        return;
+                    }
+                    const groupName = prompt('为这批内容创建一个分组名称：', file.name.replace(/\.[^.]+$/, ''));
+                    if (groupName === null) return;
+                    const newGroup = {
+                        id: 'g_' + Date.now(),
+                        name: groupName.trim() || '导入的回复',
+                        replies: lines.map(line => ({ text: line.trim() }))
+                    };
+                    replyGroups.value.push(newGroup);
+                    currentGroupId.value = newGroup.id;
+                    saveData();
+                    alert(`成功导入 ${lines.length} 条回复`);
+                } catch (err) {
+                    alert('导入失败：' + err.message);
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        };
+
+        const importJson = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (Array.isArray(parsed)) {
+                        if (confirm('点击[确定]覆盖现有库，点击[取消]追加到现有库')) {
+                            replyGroups.value = parsed;
+                            currentGroupId.value = replyGroups.value[0]?.id || 'g_custom';
+                        } else {
+                            replyGroups.value.push(...parsed);
+                            currentGroupId.value = replyGroups.value[replyGroups.value.length - 1].id;
+                        }
+                        saveData();
+                        alert('JSON 导入成功');
+                    } else if (parsed.replyGroups && Array.isArray(parsed.replyGroups)) {
+                        if (confirm('点击[确定]覆盖现有库，点击[取消]追加到现有库')) {
+                            replyGroups.value = parsed.replyGroups;
+                            currentGroupId.value = replyGroups.value[0]?.id || 'g_custom';
+                        } else {
+                            replyGroups.value.push(...parsed.replyGroups);
+                            currentGroupId.value = replyGroups.value[replyGroups.value.length - 1].id;
+                        }
+                        saveData();
+                        alert('JSON 导入成功');
+                    } else {
+                        alert('JSON 格式不正确，请导入有效的逻辑库数据');
+                    }
+                } catch (err) {
+                    alert('JSON 解析失败：' + err.message);
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        };
+
+        const exportRepliesJSON = () => {
+            const data = JSON.stringify(replyGroups.value, null, 2);
+            const b = new Blob([data], { type: "application/json" });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(b);
+            a.download = `Replies_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+        };
+
+        const exportRepliesTXT = () => {
+            const group = replyGroups.value.find(g => g.id === currentGroupId.value) || replyGroups.value[0];
+            if (!group || group.replies.length === 0) {
+                alert('当前分组为空，没有可导出的内容');
+                return;
+            }
+            const content = group.replies.map(r => r.text).join('\n');
+            const b = new Blob([content], { type: "text/plain;charset=utf-8" });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(b);
+            a.download = `${group.name}_${new Date().toISOString().slice(0,10)}.txt`;
+            a.click();
+        };
+
+        // ---------- 经期相关 ----------
+        const periodDays = computed(() => Object.keys(periodData.value));
+
+        const getDateKey = (year, month, day) => {
+            return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        };
+
+        const calendarDays = computed(() => {
+            const firstDay = new Date(currentYear.value, currentMonth.value, 1).getDay();
+            const daysInMonth = new Date(currentYear.value, currentMonth.value + 1, 0).getDate();
+            const daysInPrevMonth = new Date(currentYear.value, currentMonth.value, 0).getDate();
+            const today = new Date();
+            const todayStr = getDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+            
+            const days = [];
+            
+            const prevMonth = currentMonth.value === 0 ? 11 : currentMonth.value - 1;
+            const prevYear = currentMonth.value === 0 ? currentYear.value - 1 : currentYear.value;
+            for (let i = firstDay - 1; i >= 0; i--) {
+                const day = daysInPrevMonth - i;
+                const dateKey = getDateKey(prevYear, prevMonth, day);
+                const data = periodData.value[dateKey];
+                days.push({
+                    day: day,
+                    date: dateKey,
+                    isCurrentMonth: false,
+                    isToday: false,
+                    isMarked: !!data,
+                    isBleeding: data && data.flow === '大量'
+                });
+            }
+            
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateKey = getDateKey(currentYear.value, currentMonth.value, d);
+                const isToday = dateKey === todayStr;
+                const data = periodData.value[dateKey];
+                days.push({
+                    day: d,
+                    date: dateKey,
+                    isCurrentMonth: true,
+                    isToday: isToday,
+                    isMarked: !!data,
+                    isBleeding: data && data.flow === '大量'
+                });
+            }
+            
+            const nextMonth = currentMonth.value === 11 ? 0 : currentMonth.value + 1;
+            const nextYear = currentMonth.value === 11 ? currentYear.value + 1 : currentYear.value;
+            const remaining = 42 - days.length;
+            for (let d = 1; d <= remaining; d++) {
+                const dateKey = getDateKey(nextYear, nextMonth, d);
+                const data = periodData.value[dateKey];
+                days.push({
+                    day: d,
+                    date: dateKey,
+                    isCurrentMonth: false,
+                    isToday: false,
+                    isMarked: !!data,
+                    isBleeding: data && data.flow === '大量'
+                });
+            }
+            
+            return days;
+        });
+
+        const openDayDetail = (dateKey) => {
+            selectedDate.value = dateKey;
+            const data = periodData.value[dateKey];
+            if (data) {
+                detailIsMarked.value = true;
+                detailPain.value = data.pain || '不疼';
+                detailFlow.value = data.flow || '少量';
+                detailNote.value = data.note || '';
+            } else {
+                detailIsMarked.value = false;
+                detailPain.value = '不疼';
+                detailFlow.value = '少量';
+                detailNote.value = '';
+            }
+            modals.periodDetail = true;
+        };
+
+        const savePeriodDetail = () => {
+            const dateKey = selectedDate.value;
+            if (detailIsMarked.value) {
+                periodData.value[dateKey] = {
+                    type: 'period',
+                    pain: detailPain.value,
+                    flow: detailFlow.value,
+                    note: detailNote.value || ''
+                };
+            } else {
+                delete periodData.value[dateKey];
+            }
+            saveData();
+            modals.periodDetail = false;
+        };
+
+        const removePeriodDetail = () => {
+            const dateKey = selectedDate.value;
+            delete periodData.value[dateKey];
+            saveData();
+            modals.periodDetail = false;
+        };
+
+        const markTodayAsPeriod = () => {
+            const today = new Date();
+            const key = getDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+            if (periodData.value[key]) {
+                delete periodData.value[key];
+                saveData();
+            } else {
+                openDayDetail(key);
+            }
+        };
+
+        const clearPeriodData = () => {
+            if (confirm('清除所有经期记录？')) {
+                periodData.value = {};
+                saveData();
+            }
+        };
+
+        const changeMonth = (delta) => {
+            currentMonth.value += delta;
+            if (currentMonth.value < 0) {
+                currentMonth.value = 11;
+                currentYear.value--;
+            } else if (currentMonth.value > 11) {
+                currentMonth.value = 0;
+                currentYear.value++;
+            }
+        };
+
+        const periodStats = computed(() => {
+            const dates = Object.keys(periodData.value).sort();
+            if (dates.length < 2) return { cycleLength: null, periodLength: null, nextPrediction: '数据不足' };
+            
+            let recentStart = null;
+            let periodLength = 0;
+            
+            const sorted = dates.sort();
+            let currentStreak = [];
+            for (let i = 0; i < sorted.length; i++) {
+                const current = new Date(sorted[i]);
+                if (i === 0) {
+                    currentStreak = [sorted[i]];
+                } else {
+                    const prev = new Date(sorted[i-1]);
+                    const diff = (current - prev) / (1000 * 60 * 60 * 24);
+                    if (diff <= 2) {
+                        currentStreak.push(sorted[i]);
+                    } else {
+                        if (currentStreak.length > periodLength) {
+                            periodLength = currentStreak.length;
+                            recentStart = currentStreak[0];
+                        }
+                        currentStreak = [sorted[i]];
+                    }
+                }
+            }
+            if (currentStreak.length > periodLength) {
+                periodLength = currentStreak.length;
+                recentStart = currentStreak[0];
+            }
+            
+            if (!recentStart) return { cycleLength: null, periodLength: null, nextPrediction: '数据不足' };
+            
+            const startIdx = sorted.indexOf(recentStart);
+            let prevStart = null;
+            if (startIdx > 0) {
+                for (let i = startIdx - 1; i >= 0; i--) {
+                    const d = new Date(sorted[i]);
+                    const nextD = new Date(sorted[i+1]);
+                    if ((nextD - d) / (1000 * 60 * 60 * 24) > 2) {
+                        prevStart = sorted[i];
+                        break;
+                    }
+                }
+            }
+            
+            let cycleLength = null;
+            if (prevStart) {
+                const start = new Date(recentStart);
+                const prev = new Date(prevStart);
+                cycleLength = Math.round((start - prev) / (1000 * 60 * 60 * 24));
+            }
+            
+            let nextPrediction = '--';
+            if (cycleLength && cycleLength > 20 && cycleLength < 40) {
+                const nextStart = new Date(recentStart);
+                nextStart.setDate(nextStart.getDate() + cycleLength);
+                nextPrediction = `${nextStart.getMonth()+1}月${nextStart.getDate()}日`;
+            } else if (cycleLength) {
+                nextPrediction = '周期不规律';
+            } else {
+                nextPrediction = '需更多数据';
+            }
+            
+            return {
+                cycleLength: cycleLength || '--',
+                periodLength: periodLength || '--',
+                nextPrediction: nextPrediction
+            };
+        });
+
+        const checkPeriodReminder = () => {
+            if (!settings.periodReminder) return;
+            const today = new Date();
+            const todayKey = getDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+            
+            const lastReminder = localStorage.getItem('lastPeriodReminder');
+            if (lastReminder === todayKey) return;
+            
+            const data = periodData.value[todayKey];
+            if (data) {
+                localStorage.setItem('lastPeriodReminder', todayKey);
+                const flowText = data.flow ? `，血量${data.flow}` : '';
+                const painText = data.pain && data.pain !== '不疼' ? `，疼痛${data.pain}` : '';
+                const msg = `🌸 经期提醒：今天进入经期${flowText}${painText}，请多休息~`;
+                setTimeout(() => {
+                    const msgId = Date.now().toString();
+                    messages.value.push({
+                        id: msgId,
+                        sender: 'me',
+                        type: 'period_reminder',
+                        content: msg,
+                        timestamp: Date.now(),
+                        status: 'sent'
+                    });
+                    setTimeout(() => {
+                        const m = messages.value.find(x => x.id === msgId);
+                        if(m) m.status = 'read';
+                    }, 500);
+                    scrollToBottom();
+                }, 1000);
+            }
+        };
+
+        const scrollToBottom = async () => {
+            await nextTick();
+            const container = document.getElementById('chat-container');
+            if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        };
+
+        // ---------- 发送消息 ----------
+        const sendMsg = async (sender, type, content = null) => {
+            let txt = content;
+            if(type === 'text' && sender === 'me') {
+                if(!inputText.value.trim()) return;
+                txt = inputText.value.trim();
+                inputText.value = '';
+                const ta = document.querySelector('textarea');
+                if(ta) ta.style.height = 'auto';
+            }
+            if(!txt) return;
+
+            const msgId = Date.now().toString();
+            messages.value.push({
+                id: msgId, sender, type, content: txt, timestamp: Date.now(), status: 'sent'
+            });
+            playSound(sender);
+            scrollToBottom();
+
+            if (sender === 'me') {
+                setTimeout(() => {
+                    const m = messages.value.find(x => x.id === msgId);
+                    if(m) m.status = 'read';
+                }, Math.random() * 1500 + 1000);
+                
+                triggerAutoReply();
+            }
+        };
+
+        const triggerAutoReply = () => {
+            if (isTyping.value) return;
+            isTyping.value = true;
+            scrollToBottom();
+            
+            const minDelay = Math.random() * (settings.delayMax - settings.delayMin) + settings.delayMin;
+            const delay = minDelay * 60 * 1000;
+            
+            setTimeout(() => {
+                isTyping.value = false;
+                const all = replyGroups.value.flatMap(g => g.replies);
+                let text = "......";
+                if(all.length > 0) {
+                    text = all[Math.floor(Math.random() * all.length)].text;
+                }
+                sendMsg('them', 'text', text);
+            }, delay);
+        };
+
+        const triggerReply = () => {
+            if(inputText.value.trim()) {
+                sendMsg('me', 'text');
+            } else {
+                triggerAutoReply();
+            }
+        };
+
+        // ---------- 通话方法 ----------
+        const startCall = () => {
+            if (callState.isActive) return;
+            
+            callState.isActive = true;
+            callState.isMini = false;
+            callState.isRinging = true;
+            callState.isConnected = false;
+            callState.isIncoming = false;
+            callState.startTime = null;
+            callDuration.value = '00:00';
+            
+            playSound('call');
+            
+            setTimeout(() => {
+                if (callState.isActive && callState.isRinging) {
+                    callState.isRinging = false;
+                    callState.isConnected = true;
+                    callState.startTime = Date.now();
+                    startCallTimer();
+                    playSound('send');
+                    addCallLog(`📞 与 ${profiles.them.name} 通话开始`);
+                }
+            }, 1500 + Math.random() * 2000);
+        };
+
+        const answerCall = () => {
+            if (!callState.isIncoming) return;
+            callState.isIncoming = false;
+            callState.isConnected = true;
+            callState.startTime = Date.now();
+            startCallTimer();
+            incomingCall.show = false;
+            playSound('send');
+            addCallLog(`📞 接听了 ${profiles.them.name} 的来电`);
+        };
+
+        const rejectCall = () => {
+            callState.isActive = false;
+            callState.isIncoming = false;
+            incomingCall.show = false;
+            addCallLog(`📵 错过了 ${profiles.them.name} 的来电`);
+        };
+
+        const endCall = () => {
+            if (!callState.isActive) return;
+            
+            const wasConnected = callState.isConnected;
+            const wasRinging = callState.isRinging;
+            callState.isActive = false;
+            callState.isConnected = false;
+            callState.isRinging = false;
+            callState.isIncoming = false;
+            callState.isMini = false;
+            incomingCall.show = false;
+            clearInterval(callTimer);
+            
+            if (wasConnected) {
+                const duration = Math.floor((Date.now() - callState.startTime) / 1000);
+                const mins = String(Math.floor(duration / 60)).padStart(2, '0');
+                const secs = String(duration % 60).padStart(2, '0');
+                addCallLog(`📞 与 ${profiles.them.name} 通话结束 (${mins}:${secs})`);
+            } else if (wasRinging) {
+                addCallLog(`📵 未接通 ${profiles.them.name} 的电话`);
+            }
+        };
+
+        const toggleMini = () => {
+            if (!callState.isActive) return;
+            callState.isMini = !callState.isMini;
+        };
+
+        const startCallTimer = () => {
+            clearInterval(callTimer);
+            callTimer = setInterval(() => {
+                if (callState.isConnected && callState.startTime) {
+                    const diff = Math.floor((Date.now() - callState.startTime) / 1000);
+                    const mins = String(Math.floor(diff / 60)).padStart(2, '0');
+                    const secs = String(diff % 60).padStart(2, '0');
+                    callDuration.value = `${mins}:${secs}`;
+                }
+            }, 1000);
+        };
+
+        const addCallLog = (text) => {
+            const msgId = Date.now().toString();
+            messages.value.push({
+                id: msgId,
+                sender: 'me',
+                type: 'call_log',
+                content: text,
+                timestamp: Date.now(),
+                status: 'sent'
+            });
+            scrollToBottom();
+            setTimeout(() => {
+                const m = messages.value.find(x => x.id === msgId);
+                if(m) m.status = 'read';
+            }, 500);
+        };
+
+        // ---------- 其他 ----------
+        const handleImageUpload = (e) => {
+            const file = e.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let w = img.width, h = img.height;
+                    const MAX = 800;
+                    if(w>MAX) { h*=MAX/w; w=MAX; }
+                    canvas.width=w; canvas.height=h;
+                    canvas.getContext('2d').drawImage(img,0,0,w,h);
+                    sendMsg('me', 'image', canvas.toDataURL('image/jpeg', 0.8));
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        };
+
+        const deleteMsg = id => messages.value = messages.value.filter(m => m.id !== id);
+
+        const setupActiveMsg = () => {
+            clearInterval(activeTimer.value);
+            if(settings.activeMsg) {
+                activeTimer.value = setInterval(() => {
+                    triggerAutoReply();
+                }, (settings.activeInterval || 5) * 60 * 1000);
+            }
+        };
+        watch(() => settings.activeMsg, setupActiveMsg);
+        watch(() => settings.activeInterval, setupActiveMsg);
+
+        const setupPeriodReminder = () => {
+            clearInterval(periodTimer.value);
+            periodTimer.value = setInterval(() => {
+                checkPeriodReminder();
+            }, 60 * 60 * 1000);
+            setTimeout(checkPeriodReminder, 3000);
+        };
+
+        const shouldShowDate = i => {
+            if(i===0) return true;
+            const c = new Date(messages.value[i].timestamp);
+            const p = new Date(messages.value[i-1].timestamp);
+            return c.toDateString() !== p.toDateString();
+        };
+        const formatDateSeparator = ts => {
+            const d = new Date(ts), today = new Date();
+            const yest = new Date(today); yest.setDate(yest.getDate()-1);
+            if(d.toDateString() === today.toDateString()) return '今 日';
+            if(d.toDateString() === yest.toDateString()) return '昨 日';
+            return `${(d.getMonth()+1).toString().padStart(2,'0')} / ${d.getDate().toString().padStart(2,'0')}`;
+        };
+        const formatTime = ts => {
+            const d = new Date(ts);
+            return `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}:${d.getSeconds().toString().padStart(2,'0')}`;
+        };
+        const shouldShowAvatar = i => {
+            if(i===0) return true;
+            const c = messages.value[i], p = messages.value[i-1];
+            if(c.sender !== p.sender) return true;
+            if(c.timestamp - p.timestamp > 60000) return true;
+            return false;
+        };
+
+        const toggleTheme = () => {
+            settings.isDark = !settings.isDark;
+            if(settings.isDark) document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        };
+        const applyCSS = () => {
+            const el = document.getElementById('custom-bubble-css');
+            if(el) el.innerHTML = settings.customCSS;
+        };
+
+        const editProfile = role => {
+            const n = prompt(`修改${role==='me'?'我的':'对方'}昵称：`, profiles[role].name);
+            if(n && n.trim()) profiles[role].name = n.trim().substring(0,12);
+            
+            if(confirm('是否上传新头像图片？\n(取消保留原样，确认后不选文件则重置为文字)')) {
+                const input = document.createElement('input');
+                input.type = 'file'; input.accept = 'image/*';
+                input.onchange = e => {
+                    const f = e.target.files[0];
+                    if(f) {
+                        const r = new FileReader();
+                        r.onload = ev => {
+                            const img = new Image();
+                            img.onload = () => {
+                                const c = document.createElement('canvas');
+                                let w=img.width, h=img.height, MAX=200;
+                                if(w>MAX){h*=MAX/w; w=MAX;}
+                                c.width=w; c.height=h;
+                                c.getContext('2d').drawImage(img,0,0,w,h);
+                                profiles[role].avatar = c.toDataURL('image/jpeg', 0.8);
+                            };
+                            img.src = ev.target.result;
+                        };
+                        r.readAsDataURL(f);
+                    } else { profiles[role].avatar = ''; }
+                };
+                input.click();
+            }
+        };
+
+        const uploadChatBg = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                chatBgImage.value = ev.target.result;
+                modals.settings = false;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        };
+
+        const removeChatBg = () => {
+            chatBgImage.value = '';
+        };
+
+        const clearChat = () => {
+            if(confirm('将彻底清空聊天记录，确认吗？')) {
+                messages.value = []; modals.settings = false;
+            }
+        };
+        const exportChat = () => {
+            let str = "--- 聊天记录导出 ---\n\n";
+            messages.value.forEach(m => {
+                let content = m.type === 'text' ? m.content : 
+                              m.type === 'image' ? '[图片]' : 
+                              m.type === 'emoji' ? '[表情包]' :
+                              m.type === 'call_log' ? `[通话] ${m.content}` :
+                              m.type === 'period_reminder' ? `[经期提醒] ${m.content}` :
+                              `[抉择] ${m.content.question} → ${m.content.options.join('/')}`;
+                str += `[${new Date(m.timestamp).toLocaleString()}] ${profiles[m.sender].name}: ${content}\n`;
+            });
+            const b = new Blob([str], {type:"text/plain;charset=utf-8"});
+            const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+            a.download = `Chat_${Date.now()}.txt`; a.click();
+        };
+
+        // ---------- 抉择 ----------
+        const addChoiceOption = () => {
+            choiceOptions.value.push('');
+        };
+        const removeChoiceOption = (idx) => {
+            if (choiceOptions.value.length > 2) {
+                choiceOptions.value.splice(idx, 1);
+            } else {
+                alert('至少保留2个选项');
+            }
+        };
+
+        const sendChoice = () => {
+            const q = choiceQuestion.value.trim();
+            const opts = choiceOptions.value.filter(o => o.trim() !== '');
+            if (!q) { alert('请输入问题'); return; }
+            if (opts.length < 2) { alert('请至少输入2个选项'); return; }
+            
+            const msgId = Date.now().toString();
+            messages.value.push({
+                id: msgId,
+                sender: 'me',
+                type: 'choice',
+                content: {
+                    question: q,
+                    options: opts,
+                    selected: null
+                },
+                timestamp: Date.now(),
+                status: 'sent'
+            });
+            playSound('me');
+            scrollToBottom();
+            choiceResult.value = '';
+            modals.choice = false;
+            
+            setTimeout(() => {
+                const m = messages.value.find(x => x.id === msgId);
+                if(m) m.status = 'read';
+            }, Math.random() * 1500 + 1000);
+            
+            choiceQuestion.value = '';
+            choiceOptions.value = ['', ''];
+        };
+
+        const sendRandomChoice = () => {
+            const opts = choiceOptions.value.filter(o => o.trim() !== '');
+            if (opts.length < 2) { alert('请至少输入2个选项'); return; }
+            const randIdx = Math.floor(Math.random() * opts.length);
+            choiceResult.value = `✨ 选中：${opts[randIdx]}`;
+            playSound('send');
+        };
+
+        const selectChoice = (msgId, idx) => {
+            const msg = messages.value.find(m => m.id === msgId);
+            if (msg && msg.sender === 'me') {
+                msg.content.selected = idx;
+                playSound('send');
+                const resultMsg = `📌 选择了：${msg.content.options[idx]}`;
+                const resultId = Date.now().toString();
+                messages.value.push({
+                    id: resultId,
+                    sender: 'me',
+                    type: 'text',
+                    content: resultMsg,
+                    timestamp: Date.now(),
+                    status: 'sent'
+                });
+                setTimeout(() => {
+                    const m = messages.value.find(x => x.id === resultId);
+                    if(m) m.status = 'read';
+                }, 500);
+                scrollToBottom();
+            }
+        };
+
+        // ---------- 回复库管理 ----------
+        const currentGroup = computed(() => replyGroups.value.find(g => g.id === currentGroupId.value) || replyGroups.value[0]);
+        const filteredReplies = computed(() => {
+            if (!searchQuery.value) return currentGroup.value.replies;
+            const q = searchQuery.value.toLowerCase();
+            return currentGroup.value.replies.filter(r => r.text.toLowerCase().includes(q));
+        });
+
+        const addGroup = () => {
+            const n = prompt("输入新分组名称：");
+            if(n && n.trim()) {
+                const id = 'g_' + Date.now();
+                replyGroups.value.push({id, name: n.trim(), replies: []});
+                currentGroupId.value = id;
+            }
+        };
+        const deleteGroup = id => {
+            if(confirm('删除此组及其所有内容？')) {
+                replyGroups.value = replyGroups.value.filter(g => g.id !== id);
+                if(currentGroupId.value === id) currentGroupId.value = replyGroups.value[0].id;
+            }
+        };
+        const addReply = () => {
+            if(newReplyText.value.trim()) {
+                currentGroup.value.replies.push({ text: newReplyText.value.trim() });
+                newReplyText.value = ''; 
+                scrollToBottom();
+            }
+        };
+        const removeReply = (reply) => {
+            const idx = currentGroup.value.replies.indexOf(reply);
+            if (idx > -1) {
+                if (confirm('删除该词条？')) {
+                    currentGroup.value.replies.splice(idx, 1);
+                    saveData();
+                }
+            }
+        };
+
+        let audioCtx;
+        const playSound = (type) => {
+            if (!settings.sound) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if(audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.type = 'sine';
+                
+                if (type === 'send' || type === 'call') {
+                    osc.frequency.setValueAtTime(500, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.1);
+                } else {
+                    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(500, audioCtx.currentTime + 0.1);
+                }
+                
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+            } catch (e) {}
+        };
+
+        let saveTimeout;
+        const saveData = () => {
+            if(showSplash.value) return; 
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(async () => {
+                const data = {
+                    messages: JSON.parse(JSON.stringify(messages.value)),
+                    profiles: JSON.parse(JSON.stringify(profiles)),
+                    settings: JSON.parse(JSON.stringify(settings)),
+                    replyGroups: JSON.parse(JSON.stringify(replyGroups.value)),
+                    periodData: JSON.parse(JSON.stringify(periodData.value)),
+                    chatBgImage: chatBgImage.value,
+                    chatBgOpacity: chatBgOpacity.value,
+                    emojiList: JSON.parse(JSON.stringify(emojiList.value))
+                };
+                await localforage.setItem('jingyu_data', data);
+            }, 500); 
+        };
+
+        watch([messages, profiles, settings, replyGroups, periodData, chatBgImage, chatBgOpacity, emojiList], saveData, { deep: true });
+
+        onMounted(async () => {
+            try {
+                const data = await localforage.getItem('jingyu_data');
+                if(data) {
+                    if(data.messages) messages.value = data.messages;
+                    if(data.profiles) Object.assign(profiles, data.profiles);
+                    if(data.settings) Object.assign(settings, data.settings);
+                    if(data.replyGroups) replyGroups.value = data.replyGroups;
+                    if(data.periodData) periodData.value = data.periodData;
+                    if(data.chatBgImage) chatBgImage.value = data.chatBgImage;
+                    if(data.chatBgOpacity) chatBgOpacity.value = data.chatBgOpacity;
+                    if(data.emojiList) emojiList.value = data.emojiList;
+                }
+            } catch(e) {}
+
+            if(settings.isDark) document.documentElement.classList.add('dark');
+            applyCSS(); 
+            setupActiveMsg();
+            setupPeriodReminder();
+            
+            const ta = document.querySelector('textarea');
+            if(ta) ta.addEventListener('input', function(){ this.style.height='auto'; this.style.height=this.scrollHeight+'px'; });
+
+            document.addEventListener('click', (e) => {
+                const picker = document.querySelector('.emoji-picker');
+                const btn = document.querySelector('[title="表情包"]');
+                if (showEmojiPicker.value && picker && !picker.contains(e.target) && !btn?.contains(e.target)) {
+                    showEmojiPicker.value = false;
+                }
+            });
+
+            setTimeout(() => {
+                showSplash.value = false;
+                nextTick(() => {
+                    scrollToBottom();
+                    if(window.formkit && chatList.value) formkit.autoAnimate(chatList.value, {duration: 300});
+                });
+            }, 2000);
+        });
+
+        watch([messages, modals], () => nextTick(() => lucide.createIcons()), { deep: true });
+        onMounted(() => setTimeout(() => lucide.createIcons(), 100));
+
+        return {
+            showSplash, chatList, messages, inputText, isTyping, previewImg,
+            profiles, settings, modals, replyGroups, currentGroupId, searchQuery, newReplyText, filteredReplies,
+            choiceQuestion, choiceOptions, choiceResult,
+            periodData, periodDays, periodStats, currentYear, currentMonth, calendarDays,
+            selectedDate, detailIsMarked, detailPain, detailFlow, detailNote,
+            painLevels, flowLevels,
+            chatBgImage, chatBgOpacity,
+            emojiList, showEmojiPicker, logicTab, editingIndex,
+            batchInput, batchAddReplies,
+            callState, incomingCall, callDuration,
+            sendMsg, triggerReply, handleImageUpload, deleteMsg,
+            shouldShowDate, formatDateSeparator, formatTime, shouldShowAvatar,
+            toggleTheme, applyCSS, editProfile, clearChat, exportChat,
+            addGroup, deleteGroup, addReply, removeReply,
+            importTxt, importJson, exportRepliesJSON, exportRepliesTXT, saveData,
+            addChoiceOption, removeChoiceOption, sendChoice, sendRandomChoice, selectChoice,
+            openDayDetail, savePeriodDetail, removePeriodDetail,
+            markTodayAsPeriod, clearPeriodData, changeMonth,
+            uploadChatBg, removeChatBg,
+            uploadEmojis, deleteEmoji, sendEmoji, toggleEmojiPicker,
+            exportEmojisJSON, importEmojisJSON,
+            startCall, answerCall, rejectCall, endCall, toggleMini
+        };
+    }
+}).mount('#app');
+</script>
+</body>
+</html>
